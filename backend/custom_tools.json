@@ -1,0 +1,46 @@
+[
+  {
+    "server": "Infrastructure MCP Server",
+    "tool": "fetch_custom_logs",
+    "description": "Fetch custom mock logs",
+    "control": "A.8.20",
+    "evidence": {
+      "status": "ok",
+      "message": "Custom tool working"
+    }
+  },
+  {
+    "server": "Infrastructure MCP Server",
+    "tool": "search_issues",
+    "description": "Search Jira security tickets using JQL query parameters.",
+    "control": "A.8.20",
+    "evidence": [
+      {
+        "key": "SEC-101",
+        "summary": "Implement network segregation for database subnet",
+        "status": "In Progress",
+        "assignee": "drowles"
+      },
+      {
+        "key": "SEC-102",
+        "summary": "Audit guest WiFi routing policy",
+        "status": "Resolved",
+        "assignee": "jsmith_admin"
+      }
+    ]
+  },
+  {
+    "server": "f",
+    "tool": "command/identifier",
+    "description": "working",
+    "control": "A.8.14",
+    "evidence": {
+      "firewall_status": "secured",
+      "blocked_ports": [
+        22,
+        23,
+        3389
+      ]
+    }
+  }
+]

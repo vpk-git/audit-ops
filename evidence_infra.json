@@ -1,0 +1,40 @@
+{
+  "system_environment": "Production - AWS & On-Premises Active Directory",
+  "assessment_timestamp": "2026-06-04T10:00:00Z",
+  "active_users": [
+    {
+      "username": "jdoe_admin",
+      "role": "Administrator",
+      "mfa_enabled": true,
+      "last_login": "2026-06-04T08:12:00Z",
+      "password_age_days": 42
+    },
+    {
+      "username": "jsmith_admin",
+      "role": "Administrator",
+      "mfa_enabled": false,
+      "last_login": "2026-06-03T17:45:00Z",
+      "password_age_days": 105
+    },
+    {
+      "username": "drowles",
+      "role": "Auditor",
+      "mfa_enabled": true,
+      "last_login": "2026-06-04T09:30:00Z",
+      "password_age_days": 15
+    }
+  ],
+  "password_policy_settings": {
+    "minimum_length": 8,
+    "require_alphanumeric": true,
+    "require_symbols": false,
+    "max_age_days": 180
+  },
+  "database_backups": {
+    "last_successful_backup": "2026-06-01T23:00:00Z",
+    "backup_job_status": "Failed (Disk Space Full)",
+    "backup_destination": "s3://acme-prod-backups-us-east-1",
+    "encryption_algorithm": "None (Plaintext S3 bucket)",
+    "last_recovery_test_date": "2025-12-10"
+  }
+}

@@ -1,0 +1,15 @@
+# Secrets
+backend/config.json
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+backend/*.log
+
+# IDEs & System
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

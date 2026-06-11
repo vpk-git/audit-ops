@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Audit OPS — Agentic RAG Cyber Security Audit Intelligence</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="glass-bg"></div>
+  <div class="app-container">
+    
+    <!-- Sidebar on the Left -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <h2>Target Controls to Audit</h2>
+        <span class="badge badge-selected-count" id="selected-badge">93/93 selected</span>
+      </div>
+      
+      <!-- Global Controls Buttons -->
+      <div class="sidebar-globals">
+        <button id="btn-select-all" class="btn-side"><span class="icon">✓</span> Select All</button>
+        <button id="btn-clear-all" class="btn-side"><span class="icon">X</span> Clear All</button>
+      </div>
+      
+      <!-- Global Search -->
+      <div class="sidebar-search">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="controls-search" placeholder="Search by ID or name... (e.g. A.5.1, MFA, bi...)">
+      </div>
+      
+      <!-- Scrollable Control List Categories -->
+      <div class="controls-list-container" id="controls-list-container">
+        <!-- Will be populated dynamically by app.js -->
+        <div class="loading-placeholder">Loading controls checklist...</div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-content">
+      
+      <!-- Header Banner -->
+      <header class="app-header-box">
+        <div class="header-left">
+          <div class="header-logo">
+            <img src="logo.png" alt="AI Audit OPS Logo">
+          </div>
+          <div class="header-text">
+            <h1>AI Audit OPS</h1>
+            <p>Agentic RAG - Cyber Security Audit Intelligence</p>
+          </div>
+        </div>
+        <div class="header-right">
+          <div class="online-status">
+            <span class="status-dot-green"></span> SYSTEM ONLINE
+          </div>
+          <div class="system-time" id="system-time">04 Jun 2026 10:59</div>
+        </div>
+      </header>
+
+      <!-- Tabs Navigation -->
+      <nav class="tabs-nav">
+        <button class="tab-btn active" data-tab="tab-report">📊 Audit Report</button>
+        <button class="tab-btn" data-tab="tab-assistant">💬 AI Assistant</button>
+        <button class="tab-btn" data-tab="tab-records">📋 Audit Records</button>
+        <button class="tab-btn" data-tab="tab-architecture">🔌 MCP Architecture</button>
+      </nav>
+
+      <!-- Tab Content Area -->
+      <div class="tab-content-container">
+        
+        <!-- Tab 1: Audit Report -->
+        <section id="tab-report" class="tab-panel active">
+          <!-- Metric Cards Grid -->
+          <div class="metrics-grid">
+            <div class="metric-card-box" data-filter="p1">
+              <span class="metric-number" id="count-p1">8</span>
+              <span class="metric-label">P1 - Critical</span>
+              <span class="metric-sublabel">click to select</span>
+              <div class="metric-footer color-p1">
+                <span class="footer-dot">●</span> P1 - Critical
+              </div>
+            </div>
+
+            <div class="metric-card-box" data-filter="p2">
+              <span class="metric-number" id="count-p2">51</span>
+              <span class="metric-label">P2 - High</span>
+              <span class="metric-sublabel">click to select</span>
+              <div class="metric-footer color-p2">
+                <span class="footer-dot">●</span> P2 - High
+              </div>
+            </div>
+
+            <div class="metric-card-box" data-filter="p3">
+              <span class="metric-number" id="count-p3">31</span>
+              <span class="metric-label">P3 - Medium</span>
+              <span class="metric-sublabel">click to select</span>
+              <div class="metric-footer color-p3">
+                <span class="footer-dot">●</span> P3 - Medium
+              </div>
+            </div>
+
+            <div class="metric-card-box" data-filter="partial">
+              <span class="metric-number" id="count-partial">0</span>
+              <span class="metric-label">Partial Compliance</span>
+              <span class="metric-sublabel">click to select</span>
+              <div class="metric-footer color-partial">
+                <span class="footer-square">■</span> Partial Compliance
+              </div>
+            </div>
+
+            <div class="metric-card-box" data-filter="resolved">
+              <span class="metric-number" id="count-resolved">3</span>
+              <span class="metric-label">✓ Resolved</span>
+              <span class="metric-sublabel">click to select</span>
+              <div class="metric-footer color-resolved">
+                <span class="footer-check">✓</span> Resolved
+              </div>
+            </div>
+
+            <div class="metric-card-box" data-filter="not_assessed">
+              <span class="metric-number" id="count-not-assessed">0</span>
+              <span class="metric-label">Not Assessed</span>
+              <span class="metric-sublabel">click to select</span>
+              <div class="metric-footer color-not-assessed">
+                <span class="footer-dot">●</span> Not Assessed
+              </div>
+            </div>
+          </div>
+
+          <!-- Resolved controls list banner -->
+          <div class="resolved-banner">
+            <span class="banner-icon">☑</span> 
+            <span class="banner-text" id="resolved-banner-text">Resolved Controls: ISO 27001 A.5.1 - ISO 27001 A.5.15 - ISO 27001 A.7.2</span>
+          </div>
+
+          <!-- Generation info and trigger row -->
+          <div class="audit-run-row">
+            <div class="generation-info" id="generation-info">
+              Generated - 04 Jun 2026 10:59:34 - ISO 27001 (93 Controls)
+            </div>
+            
+            <div class="audit-run-controls">
+              <div class="engine-selector">
+                <label for="model-select">Assessment LLM:</label>
+                <select id="model-select">
+                  <option value="simulation" selected>Audit Engine Simulator (Offline)</option>
+                  <option value="llama32">Ollama - llama3.2:3b</option>
+                  <option value="qwen25">Ollama - qwen2.5:7b</option>
+                </select>
+              </div>
+              <button id="btn-run-audit" class="btn-audit">
+                <span class="btn-text">Run ISO 27001 Audit</span>
+                <span class="spinner" id="audit-spinner"></span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Findings Board Container -->
+          <div class="findings-container">
+            <div class="findings-header">
+              <h2>Audited Control Findings <span class="filter-indicator" id="filter-indicator" style="display:none;">(Filtered)</span></h2>
+              <button class="btn-clear-filter" id="btn-clear-filter" style="display:none;">Clear Filter</button>
+            </div>
+            
+            <!-- Findings dynamic list -->
+            <div class="findings-list" id="findings-list">
+              <!-- Will be populated dynamically by app.js -->
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab 2: AI Assistant -->
+        <section id="tab-assistant" class="tab-panel">
+          <div class="assistant-container">
+            <div class="assistant-header">
+              <div class="bot-avatar">🤖</div>
+              <div class="bot-info">
+                <h3>AI Security Auditor Assistant</h3>
+                <p>Ask questions about ISO 27001 compliance, remediation, or evidence details.</p>
+              </div>
+            </div>
+            
+            <div class="chat-history" id="chat-history">
+              <div class="chat-message bot">
+                Hello! I am your AI compliance assistant. I have loaded the audit records, security policies, and current infrastructure state evidence. You can ask me questions like:
+                <ul>
+                  <li>"What are the remediation actions for the backups control?"</li>
+                  <li>"Why is MFA marked as missing for administrative accounts?"</li>
+                  <li>"Tell me about the ISO 27001 Access Control requirements."</li>
+                </ul>
+              </div>
+            </div>
+            
+            <div class="chat-input-area">
+              <input type="text" id="chat-input" placeholder="Type your security question here...">
+              <button id="btn-send-chat" class="btn-send">Send</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab 3: Audit Records -->
+        <section id="tab-records" class="tab-panel">
+          <div class="records-container">
+            <div class="records-header">
+              <h2>Audit Execution Log</h2>
+              <p>History of audits run on this system.</p>
+            </div>
+            <div class="table-wrapper">
+              <table class="records-table">
+                <thead>
+                  <tr>
+                    <th>Timestamp</th>
+                    <th>Standard</th>
+                    <th>LLM / Engine</th>
+                    <th>Controls Selected</th>
+                    <th>Compliance Rate</th>
+                    <th>Critical Gaps</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="records-table-body">
+                  <tr>
+                    <td>04 Jun 2026 10:59:34</td>
+                    <td>ISO 27001:2022</td>
+                    <td>Simulation Engine</td>
+                    <td>93 / 93</td>
+                    <td>3.2%</td>
+                    <td>8</td>
+                    <td><span class="status-pill status-success">Completed</span></td>
+                  </tr>
+                  <tr>
+                    <td>04 Jun 2026 09:30:15</td>
+                    <td>ISO 27001:2022</td>
+                    <td>Simulation Engine</td>
+                    <td>37 / 93</td>
+                    <td>2.7%</td>
+                    <td>2</td>
+                    <td><span class="status-pill status-success">Completed</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab 4: MCP Architecture & Flow Visualizer -->
+        <section id="tab-architecture" class="tab-panel">
+          <div class="architecture-container">
+            <div class="architecture-header">
+              <h2>MCP Integration Architecture & Workflow</h2>
+              <p>Explore how your local Python client and servers connect via standard input/output (stdio) to execute compliance scans.</p>
+            </div>
+
+            <!-- Visualization Canvas -->
+            <div class="visualizer-card">
+              <div class="visualizer-flow" id="visualizer-flow">
+                <!-- Local Mode Flow Nodes -->
+                <div class="flow-container mode-local active" style="display: flex;">
+                  <div class="flow-node node-client" id="node-python-client">
+                    <div class="node-icon">🐍</div>
+                    <h4>mcp_client.py</h4>
+                    <p class="node-type">Python MCP Client</p>
+                    <span class="node-meta">Spawns child servers</span>
+                  </div>
+                  
+                  <div class="flow-arrow" id="arrow-local-servers">
+                    <span class="arrow-line"></span>
+                    <span class="arrow-head">▶</span>
+                    <span class="arrow-label">Stdio JSON-RPC</span>
+                  </div>
+                  
+                  <div class="flow-server-group">
+                    <div class="flow-node node-server" id="node-policy-py">
+                      <div class="node-icon">📄</div>
+                      <h4>mcp_server_policy.py</h4>
+                      <p class="node-type">Server A (Policy)</p>
+                      <span class="node-meta">Reads evidence_policy.json</span>
+                    </div>
+                    <div class="flow-node node-server mt-3" id="node-infra-py">
+                      <div class="node-icon">⚙️</div>
+                      <h4>mcp_server_infra.py</h4>
+                      <p class="node-type">Server B (Infrastructure)</p>
+                      <span class="node-meta">Reads evidence_infra.json</span>
+                    </div>
+                  </div>
+                  
+                  <div class="flow-arrow" id="arrow-local-llm">
+                    <span class="arrow-line"></span>
+                    <span class="arrow-head">▶</span>
+                    <span class="arrow-label">HTTP POST</span>
+                  </div>
+                  
+                  <div class="flow-node node-external" id="node-ollama-llm">
+                    <div class="node-icon">🧠</div>
+                    <h4>Ollama LLM</h4>
+                    <p class="node-type">Llama 3.2 (Local Host)</p>
+                    <span class="node-meta">Port 11434 (offline fallback)</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Workflow Interaction Card -->
+            <div class="interactive-steps-card">
+              <div class="steps-header">
+                <h4>Interactive MCP Protocol Traffic Simulator</h4>
+                <p>Click the steps below to simulate JSON-RPC traffic between the client and servers/APIs.</p>
+              </div>
+              <div class="steps-buttons">
+                <button class="btn-step" id="btn-step-handshake">🤝 1. Initialize Handshake</button>
+                <button class="btn-step" id="btn-step-list-tools">📋 2. Expose Tools</button>
+                <button class="btn-step" id="btn-step-call-tool">⚡ 3. Call Tool & Fetch Evidence</button>
+              </div>
+              
+              <div class="traffic-log-container">
+                <div class="traffic-log-header">
+                  <span>Standard Input/Output Message Stream (JSON-RPC)</span>
+                  <button class="btn-clear-traffic" id="btn-clear-traffic">Clear</button>
+                </div>
+                <div class="traffic-log-body" id="traffic-log-body">
+                  <div class="traffic-line system">Simulator ready. Click a step above to simulate traffic.</div>
+                </div>
+              </div>
+            </div>
+            
+            <!-- Architecture description cards -->
+            <div class="arch-description-grid">
+              <div class="arch-desc-card">
+                <h4>🔑 How Stdio Transport Works</h4>
+                <p>MCP clients and servers run on the same physical machine. The client spawns the server as a background subprocess, redirects its <code>stdin</code> and <code>stdout</code> pipes, and writes JSON-RPC 2.0 messages directly to the input stream. This provides complete security isolation with zero network overhead.</p>
+              </div>
+              <div class="arch-desc-card">
+                <h4>⚙️ Local Python Configuration</h4>
+                <p>The local Python client and web server read their settings from <code>backend/config.json</code>. This allows running automated compliance assessments offline using Ollama and communicating directly with your Jira Cloud instance to query issues.</p>
+              </div>
+            </div>
+
+          </div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- Collapsible Developer Console Drawer (Retains Stdio JSON-RPC Monitor & Workbench) -->
+  <button class="console-toggle-btn" id="console-toggle-btn">
+    ⚙️ Developer Console
+  </button>
+  
+  <div class="dev-console-drawer" id="dev-console-drawer">
+    <div class="drawer-header">
+      <h3>Developer & MCP Integration Workbench</h3>
+      <button class="close-drawer-btn" id="close-drawer-btn">×</button>
+    </div>
+    <div class="drawer-content">
+      <!-- Register New MCP Tool Card -->
+      <div class="dev-card registration-card">
+        <div class="dev-card-header">
+          <h4>Register New MCP Tool</h4>
+        </div>
+        <form class="dev-form" id="mcp-register-form" onsubmit="return false;">
+          <div class="dev-form-group">
+            <label for="mcp-server">MCP Server Name</label>
+            <input type="text" id="mcp-server" placeholder="e.g. Server C" required>
+          </div>
+          <div class="dev-form-group">
+            <label for="mcp-tool-name">Tool Name</label>
+            <input type="text" id="mcp-tool-name" placeholder="e.g. check_firewall" required>
+          </div>
+          <div class="dev-form-group">
+            <label for="mcp-tool-desc">Tool Description</label>
+            <input type="text" id="mcp-tool-desc" placeholder="e.g. Audits network firewalls" required>
+          </div>
+          <div class="dev-form-group">
+            <label for="mcp-tool-control">Associated ISO Control</label>
+            <select id="mcp-tool-control">
+              <!-- Will be populated dynamically -->
+            </select>
+          </div>
+          <div class="dev-form-group">
+            <label for="mcp-tool-evidence">Mock Evidence (JSON)</label>
+            <textarea id="mcp-tool-evidence" required>{"firewall_status": "secured", "blocked_ports": [22, 23, 3389]}</textarea>
+          </div>
+          <button type="submit" id="btn-register-mcp" class="btn-dev-submit">Add MCP Tool</button>
+        </form>
+        
+        <div class="registered-tools-area">
+          <h5>Registered MCP Tools</h5>
+          <ul class="registered-tools-list" id="registered-tools-list">
+            <!-- Will be populated dynamically -->
+          </ul>
+          
+          <div class="dev-form-group" style="margin-top: 1rem; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 1rem;">
+            <label for="mcp-tool-select">Select MCP Tool to Run Standalone</label>
+            <select id="mcp-tool-select" style="background: rgba(255,255,255,0.05); color: #fff; padding: 0.5rem; border: 1px solid rgba(255,255,255,0.1); border-radius: 4px; width: 100%; font-family: inherit; margin-top: 0.25rem; outline: none;">
+              <!-- Populated dynamically -->
+            </select>
+            <button id="btn-run-single-tool" class="btn-dev-submit" style="margin-top: 0.5rem; width: 100%; background: linear-gradient(135deg, #8a2be2, #4b0082);">Run Selected Tool</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stdio Transport Monitor -->
+      <div class="dev-card">
+        <div class="dev-card-header">
+          <h4>MCP JSON-RPC Stdio Transport Monitor</h4>
+          <button id="btn-clear-term">Clear Console</button>
+        </div>
+        <div class="terminal-body" id="mcp-terminal">
+          <div class="term-line system-line">[System] Transport initialized. Ready for audit execution.</div>
+        </div>
+      </div>
+      
+      <!-- Raw Evidence Cards -->
+      <div class="dev-card">
+        <div class="dev-card-header">
+          <h4>Policy Evidence (Server A)</h4>
+        </div>
+        <pre class="json-code" id="policy-pre">// Policies will be fetched here</pre>
+      </div>
+
+      <div class="dev-card">
+        <div class="dev-card-header">
+          <h4>Infrastructure State (Server B)</h4>
+        </div>
+        <pre class="json-code" id="infra-pre">// Infrastructure config will be fetched here</pre>
+      </div>
+    </div>
+  </div>
+
+  <div class="status-bar-simple" id="status-ollama-container" style="display:none;">
+    <!-- Ollama status item kept hidden/functional -->
+    <div id="status-ollama"><span class="status-dot offline"></span><span class="status-value">Offline</span></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
