@@ -30,7 +30,7 @@ def load_jira_config():
             pass
     return None
 
-def fetch_live_jira_issues(domain, email, token, jql_query="project = 'AIAUDIT'"):
+def fetch_live_jira_issues(domain, email, token, jql_query="project = 'SEC'"):
     url = f"https://{domain}/rest/api/3/search/jql?jql={urllib.parse.quote(jql_query)}"
     auth_str = f"{email}:{token}"
     encoded_auth = base64.b64encode(auth_str.encode('utf-8')).decode('utf-8')
@@ -55,7 +55,7 @@ def fetch_live_jira_issues(domain, email, token, jql_query="project = 'AIAUDIT'"
         log(f"Jira API connection error: {str(e)}")
         return json.dumps({"error": f"Failed to connect to Jira Cloud: {str(e)}"})
 
-def create_jira_issue(domain, email, token, summary, description, project_key="AIAUDIT", issue_type="Task"):
+def create_jira_issue(domain, email, token, summary, description, project_key="SEC", issue_type="Task"):
     url = f"https://{domain}/rest/api/3/issue"
     auth_str = f"{email}:{token}"
     encoded_auth = base64.b64encode(auth_str.encode('utf-8')).decode('utf-8')
@@ -243,7 +243,7 @@ try:
                     ]
                 })
             elif tool_name == "search_issues":
-                jql_query = arguments.get("jql", "project = 'AIAUDIT'")
+                jql_query = arguments.get("jql", "project = 'SEC'")
                 jira_creds = load_jira_config()
                 if jira_creds:
                     domain, email, token = jira_creds
@@ -261,30 +261,53 @@ try:
                     log("Jira credentials not configured. Returning fallback mock issues.")
                     mock_issues = [
                         {
+                            "key": "SEC-201",
+                            "summary": "[A.5] Implement information security policies and access reviews",
+                            "status": "In Progress",
+                            "assignee": "jdoe_admin"
+                        },
+                        {
+                            "key": "SEC-202",
+                            "summary": "[A.6] Screen contractors and run security awareness training",
+                            "status": "Resolved",
+                            "assignee": "jsmith_admin"
+                        },
+                        {
+                            "key": "SEC-203",
+                            "summary": "[A.7] Position server room CCTV and review lock logs",
+                            "status": "To Do",
+                            "assignee": "drowles"
+                        },
+                        {
                             "key": "SEC-101",
-                            "summary": "Implement network segregation for database subnet",
+                            "summary": "[A.8] Implement network segregation for database subnet",
                             "status": "In Progress",
                             "assignee": "drowles"
                         },
                         {
                             "key": "SEC-102",
-                            "summary": "Audit guest WiFi routing policy",
+                            "summary": "[A.8] Audit guest WiFi routing policy",
                             "status": "Resolved",
                             "assignee": "jsmith_admin"
                         }
                     ]
+                    filtered_issues = mock_issues
+                    for sec in ["A.5", "A.6", "A.7", "A.8"]:
+                        if sec in jql_query:
+                            filtered_issues = [issue for issue in mock_issues if sec in issue["summary"]]
+                            break
                     send_response(id_val, {
                         "content": [
                             {
                                 "type": "text",
-                                "text": json.dumps(mock_issues, indent=2)
+                                "text": json.dumps(filtered_issues, indent=2)
                             }
                         ]
                     })
             elif tool_name == "create_issue":
                 summary = arguments.get("summary", "")
                 description = arguments.get("description", "")
-                project_key = arguments.get("projectKey", "AIAUDIT")
+                project_key = arguments.get("projectKey", "SEC")
                 issue_type = arguments.get("issueType", "Task")
                 jira_creds = load_jira_config()
                 if jira_creds:

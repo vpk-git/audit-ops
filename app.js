@@ -203,6 +203,44 @@ const REGISTERED_MCP_TOOLS = [
     description: "Fetch live system configuration settings and database backup parameters.",
     control: "A.8.13",
     evidence: MOCK_INFRA_EVIDENCE
+  },
+  {
+    server: "Server B (Infrastructure)",
+    tool: "search_issues",
+    description: "Search Jira security tickets using JQL query parameters.",
+    control: "A.8.20",
+    evidence: [
+      {
+        key: "SEC-201",
+        summary: "[A.5] Implement information security policies and access reviews",
+        status: "In Progress",
+        assignee: "jdoe_admin"
+      },
+      {
+        key: "SEC-202",
+        summary: "[A.6] Screen contractors and run security awareness training",
+        status: "Resolved",
+        assignee: "jsmith_admin"
+      },
+      {
+        key: "SEC-203",
+        summary: "[A.7] Position server room CCTV and review lock logs",
+        status: "To Do",
+        assignee: "drowles"
+      },
+      {
+        key: "SEC-101",
+        summary: "[A.8] Implement network segregation for database subnet",
+        status: "In Progress",
+        assignee: "drowles"
+      },
+      {
+        key: "SEC-102",
+        summary: "[A.8] Audit guest WiFi routing policy",
+        status: "Resolved",
+        assignee: "jsmith_admin"
+      }
+    ]
   }
 ];
 
@@ -586,6 +624,44 @@ async function loadJiraDomain() {
   }
 }
 
+function showToast(message, type = 'success') {
+  let container = document.getElementById("toast-container");
+  if (!container) {
+    container = document.createElement("div");
+    container.id = "toast-container";
+    container.className = "toast-container";
+    document.body.appendChild(container);
+  }
+  
+  const toast = document.createElement("div");
+  toast.className = `toast-item ${type}`;
+  
+  let icon = "✓";
+  if (type === "error") icon = "✕";
+  else if (type === "warning") icon = "⚠️";
+  else if (type === "info") icon = "ℹ️";
+  
+  toast.innerHTML = `
+    <span class="toast-icon">${icon}</span>
+    <span class="toast-message">${message}</span>
+  `;
+  
+  container.appendChild(toast);
+  
+  // Trigger transition
+  setTimeout(() => {
+    toast.classList.add("show");
+  }, 10);
+  
+  // Auto remove
+  setTimeout(() => {
+    toast.classList.remove("show");
+    setTimeout(() => {
+      toast.remove();
+    }, 300);
+  }, 3500);
+}
+
 function openJiraModal(controlId, controlName, gapText) {
   let modal = document.getElementById("jira-modal");
   if (!modal) {
@@ -611,7 +687,7 @@ function openJiraModal(controlId, controlName, gapText) {
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 0.8rem;">
               <div class="dev-form-group">
                 <label for="jira-ticket-project">Project Key</label>
-                <input type="text" id="jira-ticket-project" value="AIAUDIT" required>
+                <input type="text" id="jira-ticket-project" value="SEC" required>
               </div>
               <div class="dev-form-group">
                 <label for="jira-ticket-type">Issue Type</label>
@@ -640,7 +716,7 @@ function openJiraModal(controlId, controlName, gapText) {
   // Fill inputs
   document.getElementById("jira-ticket-summary").value = `Compliance Gap: ${controlId} — ${controlName}`;
   document.getElementById("jira-ticket-desc").value = `ISO 27001 Compliance GAP detected: \n\n${gapText}\n\nPlease audit and resolve to comply with standard requirements.`;
-  document.getElementById("jira-ticket-project").value = "AIAUDIT";
+  document.getElementById("jira-ticket-project").value = "SEC";
   document.getElementById("jira-ticket-type").value = "Task";
   
   // Handle form submit
@@ -685,16 +761,16 @@ function openJiraModal(controlId, controlName, gapText) {
           ctrl.jiraTicket = resData.key;
         }
         
-        // Show success alert
-        alert(`Successfully created Jira Ticket: ${resData.key}`);
+        // Show success toast
+        showToast(`Successfully created Jira Ticket: ${resData.key}`, "success");
         modal.classList.remove("open");
         renderFindings(); // Re-render to show ticket key
       } else {
         const errMsg = resData.error || "Failed to create issue. Check project key and credentials.";
-        alert(`Error: ${errMsg}\nDetails: ${resData.details || ''}`);
+        showToast(`Error: ${errMsg}`, "error");
       }
     } catch(err) {
-      alert(`Network Error: ${err.message}`);
+      showToast(`Network Error: ${err.message}`, "error");
     } finally {
       btnSubmit.disabled = false;
       btnSubmit.textContent = "Create Ticket";
@@ -756,8 +832,8 @@ function renderFindings(filter = null) {
         `;
       } else {
         jiraButtonHtml = `
-          <div style="margin-top: 1rem; padding-top: 0.8rem; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end;">
-            <button class="btn-raise-jira" data-control-id="${c.controlId}" style="background: linear-gradient(135deg, #2563eb, #1d4ed8); color: white; border: none; padding: 0.45rem 1rem; border-radius: 6px; font-family: var(--font-sans); font-size: 0.78rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 0.4rem; transition: transform 0.2s, background 0.2s; box-shadow: 0 2px 4px rgba(37,99,235,0.2);">
+          <div class="jira-btn-container">
+            <button class="btn-raise-jira" data-control-id="${c.controlId}">
               <span>🚨 Raise Jira Ticket</span>
             </button>
           </div>
@@ -862,13 +938,18 @@ async function runAudit() {
   
   const selectedModel = modelSelect.value;
 
+  const selectedSection = document.getElementById("section-select").value;
+
   if (window.location.protocol.startsWith('http')) {
-    logToTerminal("\n[System] Live Web Server connection detected. Invoking backend MCP client...", "system-line");
+    logToTerminal(`\n[System] Live Web Server connection detected. Invoking backend MCP client (scoped: ${selectedSection})...`, "system-line");
     try {
       const response = await fetch('/api/run-audit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: selectedModel })
+        body: JSON.stringify({ 
+          model: selectedModel,
+          section: selectedSection
+        })
       });
       if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
       const data = await response.json();
@@ -923,6 +1004,9 @@ async function runAudit() {
           const report = JSON.parse(data.ollama_response);
           if (report.findings) {
             report.findings.forEach(f => {
+              if (selectedSection !== "all" && !f.controlId.startsWith(selectedSection)) {
+                return;
+              }
               const dbControl = ALL_CONTROLS.find(c => c.controlId === f.controlId);
               if (dbControl) {
                 dbControl.gap = f.gapAnalysis;
@@ -955,7 +1039,8 @@ async function runAudit() {
   }
 
   async function runSimulationLocal() {
-    logToTerminal("\n[System] Invoking Stdio MCP client pipeline...", "system-line");
+    const selectedSection = document.getElementById("section-select").value;
+    logToTerminal(`\n[System] Invoking Stdio MCP client pipeline (scoped: ${selectedSection})...`, "system-line");
     await sleep(400);
 
     // Group registered tools by their unique server
@@ -1008,12 +1093,32 @@ async function runAudit() {
 
       // Execute each tool on this server
       for (const toolItem of serverTools) {
-        logToTerminal(`Client -> ${serverName}: calling tool '${toolItem.tool}'...`, "client-line");
-        await sleep(450);
+        let toolEvidence = toolItem.evidence;
+        
+        if (toolItem.tool === "search_issues") {
+          const sectionJql = selectedSection !== "all" 
+            ? `project = 'SEC' AND (summary ~ '${selectedSection}' OR description ~ '${selectedSection}')`
+            : "project = 'SEC'";
+          
+          logToTerminal(`Client -> ${serverName}: calling tool 'search_issues' with arguments: ${JSON.stringify({ jql: sectionJql })}...`, "client-line");
+          await sleep(450);
+          
+          if (selectedSection !== "all") {
+            toolEvidence = toolItem.evidence.filter(issue => issue.summary.includes(selectedSection));
+          }
+        } else {
+          logToTerminal(`Client -> ${serverName}: calling tool '${toolItem.tool}'...`, "client-line");
+          await sleep(450);
+        }
+        
         logToTerminal(`${serverName} -> Client: tool response returned 200 OK.`, "success-line");
         
         // Update evidence view dynamically in the drawer
-        updateEvidencePreview(toolItem);
+        updateEvidencePreview({
+          tool: toolItem.tool,
+          server: toolItem.server,
+          evidence: toolEvidence
+        });
         
         // Override control mapping status to RESOLVED
         if (toolItem.control) {
@@ -1030,11 +1135,11 @@ async function runAudit() {
     }
 
     // LLM Query Process
-    logToTerminal(`[LLM] Packaging prompts and querying assessment engine '${selectedModel}'...`, "system-line");
+    logToTerminal(`[LLM] Packaging prompts and querying assessment engine '${selectedModel}' (scoped: ${selectedSection})...`, "system-line");
     
     if (selectedModel === "simulation") {
       await sleep(800);
-      logToTerminal("[LLM] Aggregating all registered Server tool findings...", "warn-line");
+      logToTerminal(`[LLM] Aggregating all registered Server tool findings for section '${selectedSection}'...`, "warn-line");
       await sleep(500);
       logToTerminal("[LLM] Compliance assessment complete. Report findings saved.", "success-line");
     } else {
@@ -1068,7 +1173,7 @@ async function runAudit() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             model: selectedModel,
-            prompt: `${systemPrompt}\n\nInput Evidence Payload:\n${JSON.stringify(payload)}`,
+            prompt: `${systemPrompt}\n\nInput Evidence Payload (Scoped Section: ${selectedSection}):\n${JSON.stringify(payload)}`,
             stream: false,
             format: "json"
           })
@@ -1081,6 +1186,9 @@ async function runAudit() {
         
         if (report.findings) {
           report.findings.forEach(f => {
+            if (selectedSection !== "all" && !f.controlId.startsWith(selectedSection)) {
+              return;
+            }
             const dbControl = ALL_CONTROLS.find(c => c.controlId === f.controlId);
             if (dbControl) {
               dbControl.gap = f.gapAnalysis;

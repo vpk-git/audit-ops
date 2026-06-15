@@ -145,6 +145,16 @@
             
             <div class="audit-run-controls">
               <div class="engine-selector">
+                <label for="section-select">Jira Section Scope:</label>
+                <select id="section-select">
+                  <option value="all" selected>All Sections</option>
+                  <option value="A.5">A.5 - Organizational Controls</option>
+                  <option value="A.6">A.6 - People Controls</option>
+                  <option value="A.7">A.7 - Physical Controls</option>
+                  <option value="A.8">A.8 - Technological Controls</option>
+                </select>
+              </div>
+              <div class="engine-selector">
                 <label for="model-select">Assessment LLM:</label>
                 <select id="model-select">
                   <option value="simulation" selected>Audit Engine Simulator (Offline)</option>

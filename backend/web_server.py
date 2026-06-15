@@ -130,7 +130,7 @@ def run_single_mcp_tool(server_name, tool_name, arguments=None):
         "evidence": text_content
     }
 
-def run_mcp_audit(model_name="simulation"):
+def run_mcp_audit(model_name="simulation", section="all"):
     logs = []
     
     def log_msg(msg, log_type):
@@ -289,6 +289,22 @@ def run_mcp_audit(model_name="simulation"):
     policy_evidence = policy_results.get("fetch_security_policy", "")
     infra_evidence = infra_results.get("fetch_system_configuration", "")
 
+    jira_evidence = "[]"
+    jira_arguments = {}
+    if section != "all":
+        jira_arguments["jql"] = f"project = 'SEC' AND (summary ~ '{section}' OR description ~ '{section}' OR labels = '{section}')"
+    else:
+        jira_arguments["jql"] = "project = 'SEC'"
+        
+    log_msg(f"[System] Initiating standalone execution for Jira 'search_issues' tool on section '{section}'...", "system-line")
+    try:
+        jira_result = run_single_mcp_tool("Infrastructure MCP Server", "search_issues", jira_arguments)
+        jira_evidence = jira_result.get("evidence", "[]")
+        if "logs" in jira_result:
+            logs.extend(jira_result["logs"])
+    except Exception as e:
+        log_msg(f"Failed to fetch Jira issues: {str(e)}", "error-line")
+
     ollama_response = None
     
     if model_name != "simulation" and policy_evidence and infra_evidence:
@@ -315,16 +331,18 @@ def run_mcp_audit(model_name="simulation"):
             payload = {
                 "policies": json.loads(policy_evidence),
                 "infrastructure": json.loads(infra_evidence),
+                "jiraIssues": json.loads(jira_evidence) if jira_evidence else [],
                 "customRegistry": []
             }
         except Exception:
             payload = {
                 "policies": policy_evidence,
                 "infrastructure": infra_evidence,
+                "jiraIssues": jira_evidence,
                 "customRegistry": []
             }
             
-        prompt = f"{system_prompt}\n\nInput Evidence Payload:\n{json.dumps(payload)}"
+        prompt = f"{system_prompt}\n\nInput Evidence Payload (Scoped Section: {section}):\n{json.dumps(payload)}"
         
         ollama_url = "http://localhost:11434/api/generate"
         post_data = json.dumps({
@@ -359,6 +377,7 @@ def run_mcp_audit(model_name="simulation"):
         "logs": logs,
         "policy_evidence": policy_evidence,
         "infra_evidence": infra_evidence,
+        "jira_evidence": jira_evidence,
         "ollama_response": ollama_response,
         "policy_results": policy_results,
         "infra_results": infra_results
@@ -394,9 +413,10 @@ class AuditServerHandler(http.server.SimpleHTTPRequestHandler):
                 req_body = {}
                 
             model_name = req_body.get('model', 'simulation')
+            section = req_body.get('section', 'all')
             
             try:
-                result = run_mcp_audit(model_name)
+                result = run_mcp_audit(model_name, section)
                 response_bytes = json.dumps(result).encode('utf-8')
                 self.send_response(200)
                 self.send_header('Content-Type', 'application/json')
