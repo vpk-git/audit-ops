@@ -292,9 +292,9 @@ def run_mcp_audit(model_name="simulation", section="all"):
     jira_evidence = "[]"
     jira_arguments = {}
     if section != "all":
-        jira_arguments["jql"] = f"project = 'SEC' AND (summary ~ '{section}' OR description ~ '{section}' OR labels = '{section}')"
+        jira_arguments["jql"] = f"project = 'AIAUDIT' AND (summary ~ '{section}' OR description ~ '{section}' OR labels = '{section}')"
     else:
-        jira_arguments["jql"] = "project = 'SEC'"
+        jira_arguments["jql"] = "project = 'AIAUDIT'"
         
     log_msg(f"[System] Initiating standalone execution for Jira 'search_issues' tool on section '{section}'...", "system-line")
     try:
@@ -440,9 +440,10 @@ class AuditServerHandler(http.server.SimpleHTTPRequestHandler):
                 
             server_name = req_body.get('server', '')
             tool_name = req_body.get('tool', '')
+            arguments = req_body.get('arguments', {})
             
             try:
-                result = run_single_mcp_tool(server_name, tool_name)
+                result = run_single_mcp_tool(server_name, tool_name, arguments)
                 response_bytes = json.dumps(result).encode('utf-8')
                 self.send_response(200)
                 self.send_header('Content-Type', 'application/json')
@@ -529,7 +530,7 @@ class AuditServerHandler(http.server.SimpleHTTPRequestHandler):
                 
             summary = req_body.get('summary', '')
             description = req_body.get('description', '')
-            project_key = req_body.get('projectKey', 'SEC')
+            project_key = req_body.get('projectKey', 'AIAUDIT')
             issue_type = req_body.get('issueType', 'Task')
             
             arguments = {

@@ -30,8 +30,8 @@ def load_jira_config():
             pass
     return None
 
-def fetch_live_jira_issues(domain, email, token, jql_query="project = 'SEC'"):
-    url = f"https://{domain}/rest/api/3/search/jql?jql={urllib.parse.quote(jql_query)}"
+def fetch_live_jira_issues(domain, email, token, jql_query="project = 'AIAUDIT'"):
+    url = f"https://{domain}/rest/api/3/search/jql?jql={urllib.parse.quote(jql_query)}&fields=summary,status,assignee,key"
     auth_str = f"{email}:{token}"
     encoded_auth = base64.b64encode(auth_str.encode('utf-8')).decode('utf-8')
     req = urllib.request.Request(url)
@@ -55,7 +55,32 @@ def fetch_live_jira_issues(domain, email, token, jql_query="project = 'SEC'"):
         log(f"Jira API connection error: {str(e)}")
         return json.dumps({"error": f"Failed to connect to Jira Cloud: {str(e)}"})
 
-def create_jira_issue(domain, email, token, summary, description, project_key="SEC", issue_type="Task"):
+def fetch_jira_projects(domain, email, token):
+    url = f"https://{domain}/rest/api/3/project"
+    auth_str = f"{email}:{token}"
+    encoded_auth = base64.b64encode(auth_str.encode('utf-8')).decode('utf-8')
+    req = urllib.request.Request(url)
+    req.add_header("Authorization", f"Basic {encoded_auth}")
+    req.add_header("Accept", "application/json")
+    try:
+        with urllib.request.urlopen(req, timeout=10) as response:
+            projects = json.loads(response.read().decode('utf-8'))
+            formatted_projects = []
+            for p in projects:
+                formatted_projects.append({
+                    "id": p.get("id"),
+                    "key": p.get("key"),
+                    "name": p.get("name"),
+                    "projectTypeKey": p.get("projectTypeKey"),
+                    "style": p.get("style"),
+                    "leadName": p.get("lead", {}).get("displayName") if p.get("lead") else "Unknown"
+                })
+            return json.dumps(formatted_projects, indent=2)
+    except Exception as e:
+        log(f"Jira Projects fetch error: {str(e)}")
+        return json.dumps({"error": f"Failed to fetch Jira projects: {str(e)}"})
+
+def create_jira_issue(domain, email, token, summary, description, project_key="AIAUDIT", issue_type="Task"):
     url = f"https://{domain}/rest/api/3/issue"
     auth_str = f"{email}:{token}"
     encoded_auth = base64.b64encode(auth_str.encode('utf-8')).decode('utf-8')
@@ -201,10 +226,18 @@ try:
                         "properties": {
                             "summary": {"type": "string", "description": "Summary/Title of the issue"},
                             "description": {"type": "string", "description": "Detailed description of the issue"},
-                            "projectKey": {"type": "string", "description": "Jira Project Key (default: SEC)"},
+                            "projectKey": {"type": "string", "description": "Jira Project Key (default: AIAUDIT)"},
                             "issueType": {"type": "string", "description": "Jira Issue Type (default: Task)"}
                         },
                         "required": ["summary", "description"]
+                    }
+                },
+                {
+                    "name": "list_projects",
+                    "description": "List all Jira projects available in the Atlassian instance to inspect their keys, names, and leads.",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {}
                     }
                 }
             ]
@@ -243,7 +276,7 @@ try:
                     ]
                 })
             elif tool_name == "search_issues":
-                jql_query = arguments.get("jql", "project = 'SEC'")
+                jql_query = arguments.get("jql", "project = 'AIAUDIT'")
                 jira_creds = load_jira_config()
                 if jira_creds:
                     domain, email, token = jira_creds
@@ -304,10 +337,52 @@ try:
                             }
                         ]
                     })
+            elif tool_name == "list_projects":
+                jira_creds = load_jira_config()
+                if jira_creds:
+                    domain, email, token = jira_creds
+                    log(f"Fetching live Jira projects from {domain}...")
+                    projects_result = fetch_jira_projects(domain, email, token)
+                    send_response(id_val, {
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": projects_result
+                            }
+                        ]
+                    })
+                else:
+                    log("Jira credentials not configured. Returning fallback mock projects.")
+                    mock_projects = [
+                        {
+                            "id": "10001",
+                            "key": "AIAUDIT",
+                            "name": "AI Assisted Cybersecurity Audit System",
+                            "projectTypeKey": "software",
+                            "style": "next-gen",
+                            "leadName": "Honnesha Puthamber P"
+                        },
+                        {
+                            "id": "10002",
+                            "key": "CAS",
+                            "name": "CyberAIShield",
+                            "projectTypeKey": "software",
+                            "style": "classic",
+                            "leadName": "Anika RaginiMurthy"
+                        }
+                    ]
+                    send_response(id_val, {
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": json.dumps(mock_projects, indent=2)
+                            }
+                        ]
+                    })
             elif tool_name == "create_issue":
                 summary = arguments.get("summary", "")
                 description = arguments.get("description", "")
-                project_key = arguments.get("projectKey", "SEC")
+                project_key = arguments.get("projectKey", "AIAUDIT")
                 issue_type = arguments.get("issueType", "Task")
                 jira_creds = load_jira_config()
                 if jira_creds:

@@ -16,13 +16,13 @@
     "control": "A.8.20",
     "evidence": [
       {
-        "key": "SEC-101",
+        "key": "AIAUDIT-101",
         "summary": "Implement network segregation for database subnet",
         "status": "In Progress",
         "assignee": "drowles"
       },
       {
-        "key": "SEC-102",
+        "key": "AIAUDIT-102",
         "summary": "Audit guest WiFi routing policy",
         "status": "Resolved",
         "assignee": "jsmith_admin"

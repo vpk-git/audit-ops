@@ -53,11 +53,18 @@
             <p>Agentic RAG - Cyber Security Audit Intelligence</p>
           </div>
         </div>
-        <div class="header-right">
-          <div class="online-status">
-            <span class="status-dot-green"></span> SYSTEM ONLINE
+        <div class="header-right" style="display: flex; flex-direction: row; align-items: center; gap: 1.5rem;">
+          <div class="realtime-sync-container" style="display: flex; align-items: center; gap: 0.5rem; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); padding: 0.35rem 0.75rem; border-radius: 20px; font-size: 0.75rem; color: var(--text-light); font-weight: 600;">
+            <input type="checkbox" id="chk-realtime-sync" checked style="cursor: pointer; width: 14px; height: 14px; accent-color: var(--color-primary);">
+            <label for="chk-realtime-sync" style="cursor: pointer; user-select: none;">Jira Auto-Sync</label>
+            <span class="spinner" id="realtime-sync-spinner" style="margin-left: 0.25rem;"></span>
           </div>
-          <div class="system-time" id="system-time">04 Jun 2026 10:59</div>
+          <div style="text-align: right; display: flex; flex-direction: column; gap: 0.2rem;">
+            <div class="online-status">
+              <span class="status-dot-green"></span> SYSTEM ONLINE
+            </div>
+            <div class="system-time" id="system-time">04 Jun 2026 10:59</div>
+          </div>
         </div>
       </header>
 
@@ -67,6 +74,7 @@
         <button class="tab-btn" data-tab="tab-assistant">💬 AI Assistant</button>
         <button class="tab-btn" data-tab="tab-records">📋 Audit Records</button>
         <button class="tab-btn" data-tab="tab-architecture">🔌 MCP Architecture</button>
+        <button class="tab-btn" data-tab="tab-jira-projects">🎫 Jira Projects</button>
       </nav>
 
       <!-- Tab Content Area -->
@@ -349,6 +357,98 @@
               </div>
             </div>
 
+          </div>
+        </section>
+
+        <!-- Tab 5: Jira Projects Explorer -->
+        <section id="tab-jira-projects" class="tab-panel">
+          <div class="jira-explorer-container">
+            <!-- Left Pane: Projects List -->
+            <div class="jira-sidebar-card">
+              <div class="jira-sidebar-header">
+                <h3>Jira Projects</h3>
+                <span class="badge badge-purple" id="jira-projects-count">0 Projects</span>
+              </div>
+              <div class="jira-projects-list" id="jira-projects-list">
+                <div class="loading-placeholder">Loading projects...</div>
+              </div>
+            </div>
+
+            <!-- Right Pane: Project Details & Issues -->
+            <div class="jira-details-card" id="jira-details-card">
+              <div class="loading-placeholder select-prompt-placeholder" style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; text-align: center; padding: 3rem;">
+                <span style="font-size: 3.5rem; margin-bottom: 1rem; filter: drop-shadow(0 0 10px rgba(168, 85, 247, 0.4)); animation: pulse-glow 2s infinite ease-in-out;">🎫</span>
+                <h4>Select a Jira Project</h4>
+                <p style="color: var(--text-muted); font-size: 0.85rem; max-width: 400px; margin-top: 0.5rem; line-height: 1.5;">Select a project from the left sidebar to inspect its lead, configuration style, active issues, and compliance statistics.</p>
+              </div>
+              
+              <!-- Dynamic Details Panel (Hidden by default, shown when project is selected) -->
+              <div class="jira-details-content" id="jira-details-content" style="display: none;">
+                <!-- Project Overview & Header -->
+                <div class="jira-details-header">
+                  <div class="jira-proj-title">
+                    <h2 id="jira-proj-name">Project Name</h2>
+                    <span class="badge badge-purple" id="jira-proj-key" style="margin-left: 0.5rem;">KEY</span>
+                  </div>
+                  <div class="jira-proj-meta">
+                    <div class="meta-item"><strong>Lead:</strong> <span id="jira-proj-lead">Lead Name</span></div>
+                    <div class="meta-item"><strong>Type:</strong> <span id="jira-proj-type">Type</span></div>
+                    <div class="meta-item"><strong>Style:</strong> <span id="jira-proj-style">Style</span></div>
+                  </div>
+                </div>
+
+                <!-- Project Stats Cards Grid -->
+                <div class="jira-stats-grid">
+                  <div class="jira-stat-box">
+                    <span class="stat-number" id="jira-stat-total">0</span>
+                    <span class="stat-label">Total Issues</span>
+                  </div>
+                  <div class="jira-stat-box">
+                    <span class="stat-number color-resolved" id="jira-stat-done">0</span>
+                    <span class="stat-label">Done / Resolved</span>
+                  </div>
+                  <div class="jira-stat-box">
+                    <span class="stat-number color-p2" id="jira-stat-inprogress">0</span>
+                    <span class="stat-label">In Progress</span>
+                  </div>
+                  <div class="jira-stat-box">
+                    <span class="stat-number color-p1" id="jira-stat-todo">0</span>
+                    <span class="stat-label">To Do</span>
+                  </div>
+                  <div class="jira-stat-box">
+                    <span class="stat-number color-primary" id="jira-stat-rate">0.0%</span>
+                    <span class="stat-label">Resolution Rate</span>
+                  </div>
+                </div>
+
+                <!-- Project Issues Section -->
+                <div class="jira-issues-section">
+                  <div class="jira-issues-header">
+                    <h3>Project Issues</h3>
+                    <div class="jira-issues-search">
+                      <input type="text" id="jira-issues-filter" placeholder="Filter issues by key or summary...">
+                    </div>
+                  </div>
+                  
+                  <div class="table-wrapper issues-table-wrapper">
+                    <table class="records-table">
+                      <thead>
+                        <tr>
+                          <th>Key</th>
+                          <th>Summary</th>
+                          <th>Status</th>
+                          <th>Assignee</th>
+                        </tr>
+                      </thead>
+                      <tbody id="jira-issues-table-body">
+                        <!-- Will be populated dynamically -->
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+              </div>
+            </div>
           </div>
         </section>
 

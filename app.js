@@ -211,31 +211,31 @@ const REGISTERED_MCP_TOOLS = [
     control: "A.8.20",
     evidence: [
       {
-        key: "SEC-201",
+        key: "AIAUDIT-201",
         summary: "[A.5] Implement information security policies and access reviews",
         status: "In Progress",
         assignee: "jdoe_admin"
       },
       {
-        key: "SEC-202",
+        key: "AIAUDIT-202",
         summary: "[A.6] Screen contractors and run security awareness training",
         status: "Resolved",
         assignee: "jsmith_admin"
       },
       {
-        key: "SEC-203",
+        key: "AIAUDIT-203",
         summary: "[A.7] Position server room CCTV and review lock logs",
         status: "To Do",
         assignee: "drowles"
       },
       {
-        key: "SEC-101",
+        key: "AIAUDIT-101",
         summary: "[A.8] Implement network segregation for database subnet",
         status: "In Progress",
         assignee: "drowles"
       },
       {
-        key: "SEC-102",
+        key: "AIAUDIT-102",
         summary: "[A.8] Audit guest WiFi routing policy",
         status: "Resolved",
         assignee: "jsmith_admin"
@@ -687,7 +687,7 @@ function openJiraModal(controlId, controlName, gapText) {
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 0.8rem;">
               <div class="dev-form-group">
                 <label for="jira-ticket-project">Project Key</label>
-                <input type="text" id="jira-ticket-project" value="SEC" required>
+                <input type="text" id="jira-ticket-project" value="AIAUDIT" required>
               </div>
               <div class="dev-form-group">
                 <label for="jira-ticket-type">Issue Type</label>
@@ -716,7 +716,7 @@ function openJiraModal(controlId, controlName, gapText) {
   // Fill inputs
   document.getElementById("jira-ticket-summary").value = `Compliance Gap: ${controlId} — ${controlName}`;
   document.getElementById("jira-ticket-desc").value = `ISO 27001 Compliance GAP detected: \n\n${gapText}\n\nPlease audit and resolve to comply with standard requirements.`;
-  document.getElementById("jira-ticket-project").value = "SEC";
+  document.getElementById("jira-ticket-project").value = "AIAUDIT";
   document.getElementById("jira-ticket-type").value = "Task";
   
   // Handle form submit
@@ -780,6 +780,9 @@ function openJiraModal(controlId, controlName, gapText) {
   modal.classList.add("open");
 }
 
+// Track recently changed controls for real-time visual feedback/highlights
+const recentlyChangedControls = new Set();
+
 // Render compliance findings lists
 function renderFindings(filter = null) {
   findingsList.innerHTML = "";
@@ -809,7 +812,14 @@ function renderFindings(filter = null) {
   
   targetControls.forEach(c => {
     const item = document.createElement("div");
+    item.id = `finding-item-${c.controlId.replace(/\./g, '-')}`;
     item.className = `finding-item ${c.status.replace('_', '-')}`;
+    
+    let syncUpdateBadgeHtml = "";
+    if (recentlyChangedControls.has(c.controlId)) {
+      item.classList.add("recently-changed");
+      syncUpdateBadgeHtml = `<span class="sync-update-badge" style="margin: 0 0.5rem;">⚡ Sync Update</span>`;
+    }
     
     let statusLabel = "";
     switch (c.status) {
@@ -845,6 +855,7 @@ function renderFindings(filter = null) {
       <div class="finding-summary">
         <div class="finding-title-row">
           <span class="finding-status-badge ${c.status}">${statusLabel}</span>
+          ${syncUpdateBadgeHtml}
           <h3>Control ${c.controlId} — ${c.name}</h3>
         </div>
         <span class="finding-chevron">▼</span>
@@ -922,6 +933,11 @@ tabBtns.forEach(btn => {
     btn.classList.add("active");
     const targetPanel = document.getElementById(targetTab);
     if (targetPanel) targetPanel.classList.add("active");
+
+    // Automatically trigger loading of Jira Projects when clicking the tab
+    if (targetTab === "tab-jira-projects") {
+      loadJiraProjects();
+    }
   });
 });
 
@@ -1097,8 +1113,8 @@ async function runAudit() {
         
         if (toolItem.tool === "search_issues") {
           const sectionJql = selectedSection !== "all" 
-            ? `project = 'SEC' AND (summary ~ '${selectedSection}' OR description ~ '${selectedSection}')`
-            : "project = 'SEC'";
+            ? `project = 'AIAUDIT' AND (summary ~ '${selectedSection}' OR description ~ '${selectedSection}')`
+            : "project = 'AIAUDIT'";
           
           logToTerminal(`Client -> ${serverName}: calling tool 'search_issues' with arguments: ${JSON.stringify({ jql: sectionJql })}...`, "client-line");
           await sleep(450);
@@ -1925,4 +1941,433 @@ function initArchitectureVisualizer() {
     trafficLogBody.innerHTML = `<div class="traffic-line system">Simulator cleared. Select step to begin.</div>`;
   });
 }
+
+// ==========================================================================
+// JIRA REAL-TIME SYNC POLL LOOP
+// ==========================================================================
+(function() {
+  const chkRealtimeSync = document.getElementById("chk-realtime-sync");
+  const realtimeSpinner = document.getElementById("realtime-sync-spinner");
+  let syncIntervalId = null;
+
+  async function syncJiraIssues() {
+    if (!window.location.protocol.startsWith('http')) {
+      // Offline / file:// simulation fallback
+      return;
+    }
+    
+    if (realtimeSpinner) realtimeSpinner.style.display = "inline-block";
+    
+    try {
+      const response = await fetch('/api/run-single-tool', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tool: "search_issues",
+          server: "Infrastructure MCP Server",
+          arguments: { jql: "project = 'AIAUDIT'" }
+        })
+      });
+      
+      if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+      const rawRes = await response.json();
+      
+      let issues = [];
+      try {
+        issues = JSON.parse(rawRes.evidence);
+      } catch(e) {
+        issues = rawRes.evidence;
+      }
+      
+      if (!Array.isArray(issues)) {
+        issues = [];
+      }
+      
+      let updatedCount = 0;
+      
+      issues.forEach(issue => {
+        // Extract control ID from summary or description (e.g. A.9.1.1 or A.12.3.1)
+        const summary = issue.summary || "";
+        const match = summary.match(/(A\.\d+\.\d+(?:\.\d+)?)/);
+        
+        if (match) {
+          const controlId = match[1];
+          const ctrl = ALL_CONTROLS.find(c => c.controlId === controlId);
+          if (ctrl) {
+            ctrl.jiraTicket = issue.key;
+            
+            const status = (issue.status || "").toLowerCase();
+            const isResolved = status === "done" || status === "resolved";
+            
+            if (isResolved) {
+              if (ctrl.status !== "resolved") {
+                ctrl.status = "resolved";
+                ctrl.gap = `Verified fully compliant. Associated compliance ticket ${issue.key} has been resolved/closed in Jira.`;
+                ctrl.risk = "None.";
+                ctrl.remediation = ["No remediation actions needed. Control status is compliant."];
+                recentlyChangedControls.add(controlId);
+                updatedCount++;
+                
+                // Clear highlight after 10 seconds
+                setTimeout(() => {
+                  recentlyChangedControls.delete(controlId);
+                  const el = document.getElementById(`finding-item-${controlId.replace(/\./g, '-')}`);
+                  if (el) {
+                    el.classList.remove("recently-changed");
+                    const badge = el.querySelector(".sync-update-badge");
+                    if (badge) badge.remove();
+                  }
+                }, 10000);
+              }
+            } else {
+              // If ticket is open but control was resolved, mark it back as unresolved (P1/P2/P3)
+              if (ctrl.status === "resolved") {
+                // Restore from detailedFindings if available, default to p1 otherwise
+                const defaults = detailedFindings[controlId] || {
+                  gap: `Compliance Gap detected in Jira ticket ${issue.key}.`,
+                  risk: "Undetected/unmitigated security risks.",
+                  remediation: ["Resolve the associated Jira ticket immediately."]
+                };
+                ctrl.status = p1Controls.includes(controlId) ? "p1" : "p2";
+                ctrl.gap = defaults.gap;
+                ctrl.risk = defaults.risk;
+                ctrl.remediation = defaults.remediation;
+                recentlyChangedControls.add(controlId);
+                updatedCount++;
+                
+                // Clear highlight after 10 seconds
+                setTimeout(() => {
+                  recentlyChangedControls.delete(controlId);
+                  const el = document.getElementById(`finding-item-${controlId.replace(/\./g, '-')}`);
+                  if (el) {
+                    el.classList.remove("recently-changed");
+                    const badge = el.querySelector(".sync-update-badge");
+                    if (badge) badge.remove();
+                  }
+                }, 10000);
+              }
+            }
+          }
+        }
+      });
+      
+      if (updatedCount > 0) {
+        updateDashboard();
+        showToast(`Auto-sync complete: Updated ${updatedCount} control status change(s).`, "info");
+      }
+    } catch (err) {
+      console.error("Jira auto-sync failed:", err);
+    } finally {
+      if (realtimeSpinner) {
+        setTimeout(() => {
+          realtimeSpinner.style.display = "none";
+        }, 600);
+      }
+    }
+  }
+
+  function startSync() {
+    if (syncIntervalId) clearInterval(syncIntervalId);
+    // Poll every 12 seconds
+    syncIntervalId = setInterval(syncJiraIssues, 12000);
+    // Run initial sync immediately
+    syncJiraIssues();
+  }
+
+  function stopSync() {
+    if (syncIntervalId) {
+      clearInterval(syncIntervalId);
+      syncIntervalId = null;
+    }
+  }
+
+  if (chkRealtimeSync) {
+    chkRealtimeSync.addEventListener("change", (e) => {
+      if (e.target.checked) {
+        startSync();
+      } else {
+        stopSync();
+      }
+    });
+
+    // Start polling on boot if checked
+    if (chkRealtimeSync.checked) {
+      startSync();
+    }
+  }
+})();
+
+// ==========================================================================
+// JIRA PROJECTS EXPLORER MODULE
+// ==========================================================================
+let allJiraProjects = [];
+let activeJiraProjectKey = null;
+
+async function loadJiraProjects() {
+  const projectsListDiv = document.getElementById("jira-projects-list");
+  const projectsCountSpan = document.getElementById("jira-projects-count");
+  if (!projectsListDiv) return;
+
+  projectsListDiv.innerHTML = `<div class="loading-placeholder"><span class="spinner" style="display:inline-block; border-top-color:#a855f7; border-left-color:transparent; border-bottom-color:transparent; border-right-color:transparent;"></span> Loading projects...</div>`;
+  projectsCountSpan.textContent = "0 Projects";
+
+  // If local protocol (file://), return mock projects
+  if (!window.location.protocol.startsWith('http')) {
+    const mockProjects = [
+      {
+        "id": "10001",
+        "key": "AIAUDIT",
+        "name": "AI Assisted Cybersecurity Audit System",
+        "projectTypeKey": "software",
+        "style": "next-gen",
+        "leadName": "Honnesha Puthamber P"
+      },
+      {
+        "id": "10002",
+        "key": "CAS",
+        "name": "CyberAIShield",
+        "projectTypeKey": "software",
+        "style": "classic",
+        "leadName": "Anika RaginiMurthy"
+      }
+    ];
+    setTimeout(() => {
+      renderJiraProjects(mockProjects);
+    }, 400);
+    return;
+  }
+
+  try {
+    const response = await fetch('/api/run-single-tool', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tool: "list_projects",
+        server: "Infrastructure MCP Server"
+      })
+    });
+
+    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+    const data = await response.json();
+    
+    let projects = [];
+    try {
+      projects = JSON.parse(data.evidence);
+    } catch (e) {
+      projects = data.evidence;
+    }
+
+    if (!Array.isArray(projects)) {
+      projects = [];
+    }
+
+    renderJiraProjects(projects);
+  } catch (err) {
+    projectsListDiv.innerHTML = `<div class="loading-placeholder" style="color:var(--color-p1);">Failed to load Jira projects. ${err.message}</div>`;
+  }
+}
+
+function renderJiraProjects(projects) {
+  allJiraProjects = projects;
+  const projectsListDiv = document.getElementById("jira-projects-list");
+  const projectsCountSpan = document.getElementById("jira-projects-count");
+  
+  projectsCountSpan.textContent = `${projects.length} Project${projects.length === 1 ? '' : 's'}`;
+  projectsListDiv.innerHTML = "";
+
+  if (projects.length === 0) {
+    projectsListDiv.innerHTML = `<div class="loading-placeholder">No Jira projects found.</div>`;
+    return;
+  }
+
+  projects.forEach(p => {
+    const card = document.createElement("div");
+    card.className = "jira-project-card";
+    if (activeJiraProjectKey === p.key) {
+      card.classList.add("active");
+    }
+    
+    card.innerHTML = `
+      <div class="jira-project-card-header">
+        <h4>${p.name}</h4>
+        <span class="style-badge">${p.style || 'Software'}</span>
+      </div>
+      <div class="lead"><strong>Key:</strong> ${p.key} | <strong>Lead:</strong> ${p.leadName || 'Unknown'}</div>
+    `;
+
+    card.addEventListener("click", () => {
+      document.querySelectorAll(".jira-project-card").forEach(c => c.classList.remove("active"));
+      card.classList.add("active");
+      activeJiraProjectKey = p.key;
+      loadJiraProjectDetails(p);
+    });
+
+    projectsListDiv.appendChild(card);
+  });
+}
+
+async function loadJiraProjectDetails(project) {
+  const detailsContent = document.getElementById("jira-details-content");
+  const selectPrompt = document.querySelector(".select-prompt-placeholder");
+  const issuesTableBody = document.getElementById("jira-issues-table-body");
+  
+  // Set UI Header Info
+  document.getElementById("jira-proj-name").textContent = project.name;
+  document.getElementById("jira-proj-key").textContent = project.key;
+  document.getElementById("jira-proj-lead").textContent = project.leadName || "Unknown";
+  document.getElementById("jira-proj-type").textContent = project.projectTypeKey || "software";
+  document.getElementById("jira-proj-style").textContent = project.style || "classic";
+
+  // Hide selection prompt and show details content
+  if (selectPrompt) selectPrompt.style.display = "none";
+  if (detailsContent) detailsContent.style.display = "flex";
+
+  // Reset Stats
+  document.getElementById("jira-stat-total").textContent = "...";
+  document.getElementById("jira-stat-done").textContent = "...";
+  document.getElementById("jira-stat-inprogress").textContent = "...";
+  document.getElementById("jira-stat-todo").textContent = "...";
+  document.getElementById("jira-stat-rate").textContent = "...";
+
+  issuesTableBody.innerHTML = `<tr><td colspan="4" class="loading-placeholder"><span class="spinner" style="display:inline-block; border-top-color:#a855f7; border-left-color:transparent; border-bottom-color:transparent; border-right-color:transparent;"></span> Fetching issues for ${project.key}...</td></tr>`;
+
+  let issues = [];
+
+  // Offline / file:// simulation fallback
+  if (!window.location.protocol.startsWith('http')) {
+    issues = [
+      {
+        key: `${project.key}-101`,
+        summary: "[A.9] Enforce strict access reviews for external users",
+        status: "In Progress",
+        assignee: "jdoe_admin"
+      },
+      {
+        key: `${project.key}-102`,
+        summary: "[A.12] Backup recovery restoration test failure audit",
+        status: "Done",
+        assignee: "vinayak"
+      },
+      {
+        key: `${project.key}-103`,
+        summary: "Verify database encryption at rest",
+        status: "To Do",
+        assignee: "Unassigned"
+      }
+    ];
+    setTimeout(() => {
+      renderJiraProjectIssues(issues);
+    }, 400);
+    return;
+  }
+
+  try {
+    const response = await fetch('/api/run-single-tool', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tool: "search_issues",
+        server: "Infrastructure MCP Server",
+        arguments: { jql: `project = '${project.key}'` }
+      })
+    });
+
+    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+    const data = await response.json();
+
+    try {
+      issues = JSON.parse(data.evidence);
+    } catch (e) {
+      issues = data.evidence;
+    }
+
+    if (!Array.isArray(issues)) {
+      issues = [];
+    }
+
+    renderJiraProjectIssues(issues);
+  } catch (err) {
+    issuesTableBody.innerHTML = `<tr><td colspan="4" class="loading-placeholder" style="color:var(--color-p1);">Failed to fetch issues: ${err.message}</td></tr>`;
+  }
+}
+
+let activeProjectIssues = [];
+
+function renderJiraProjectIssues(issues) {
+  activeProjectIssues = issues;
+  const issuesTableBody = document.getElementById("jira-issues-table-body");
+  
+  // Calculate Stats
+  const total = issues.length;
+  const done = issues.filter(i => {
+    const s = (i.status || "").toLowerCase();
+    return s === "done" || s === "resolved";
+  }).length;
+  const inprogress = issues.filter(i => {
+    const s = (i.status || "").toLowerCase();
+    return s === "in progress" || s === "in_progress" || s === "review" || s === "testing";
+  }).length;
+  const todo = total - done - inprogress;
+  const rate = total > 0 ? ((done / total) * 100).toFixed(1) + "%" : "0.0%";
+
+  // Update Stats in DOM
+  document.getElementById("jira-stat-total").textContent = total;
+  document.getElementById("jira-stat-done").textContent = done;
+  document.getElementById("jira-stat-inprogress").textContent = inprogress;
+  document.getElementById("jira-stat-todo").textContent = todo;
+  document.getElementById("jira-stat-rate").textContent = rate;
+
+  populateIssuesTable(issues);
+}
+
+function populateIssuesTable(issues) {
+  const issuesTableBody = document.getElementById("jira-issues-table-body");
+  issuesTableBody.innerHTML = "";
+
+  if (issues.length === 0) {
+    issuesTableBody.innerHTML = `<tr><td colspan="4" class="loading-placeholder">No issues found in this project.</td></tr>`;
+    return;
+  }
+
+  issues.forEach(issue => {
+    const tr = document.createElement("tr");
+    
+    // Status Badge inside Table
+    const statusLower = (issue.status || "").toLowerCase();
+    let statusClass = "status-not-assessed";
+    if (statusLower === "done" || statusLower === "resolved") {
+      statusClass = "status-resolved";
+    } else if (statusLower === "in progress" || statusLower === "in_progress") {
+      statusClass = "status-partial";
+    } else if (statusLower === "to do" || statusLower === "todo" || statusLower === "open") {
+      statusClass = "status-p1";
+    }
+
+    const assignee = issue.assignee || "Unassigned";
+
+    tr.innerHTML = `
+      <td><strong>${issue.key}</strong></td>
+      <td>${issue.summary}</td>
+      <td><span class="finding-status-badge ${statusLower === 'done' || statusLower === 'resolved' ? 'resolved' : statusLower.includes('progress') ? 'partial' : 'p1'}" style="font-size:0.68rem; padding: 0.1rem 0.35rem; border-radius:4px;">${issue.status || 'To Do'}</span></td>
+      <td>${assignee}</td>
+    `;
+    issuesTableBody.appendChild(tr);
+  });
+}
+
+// Add issue filtering listener
+const issuesFilterInput = document.getElementById("jira-issues-filter");
+if (issuesFilterInput) {
+  issuesFilterInput.addEventListener("input", (e) => {
+    const query = e.target.value.toLowerCase();
+    const filtered = activeProjectIssues.filter(i => 
+      (i.key || "").toLowerCase().includes(query) || 
+      (i.summary || "").toLowerCase().includes(query) ||
+      (i.assignee || "").toLowerCase().includes(query)
+    );
+    populateIssuesTable(filtered);
+  });
+}
+
+
 
